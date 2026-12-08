@@ -1,0 +1,66 @@
+﻿.auth-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: #0b1120;
+  color: #f8fafc;
+  font-family: system-ui, -apple-system, sans-serif;
+}
+.auth-card {
+  width: 100%;
+  max-width: 420px;
+  background: #111827;
+  border: 1px solid #1f2937;
+  border-radius: 14px;
+  padding: 28px;
+}
+.auth-badge {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.15);
+  color: #34d399;
+  font-size: 12px;
+  font-weight: 600;
+  margin-bottom: 10px;
+}
+.auth-title {
+  margin: 0 0 6px;
+  font-size: 22px;
+}
+.auth-subtitle {
+  margin: 0 0 20px;
+  font-size: 14px;
+  color: #9ca3af;
+}
+.auth-form {
+  display: grid;
+  gap: 14px;
+}
+.auth-field {
+  display: grid;
+  gap: 6px;
+}
+.auth-field label {
+  font-size: 13px;
+  color: #d1d5db;
+}
+.auth-field input {
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid #374151;
+  background: #0b1120;
+  color: #f8fafc;
+}
+.auth-submit-btn {
+  margin-top: 6px;
+  padding: 11px 14px;
+  border: none;
+  border-radius: 8px;
+  background: #10b981;
+  color: #06281e;
+  font-weight: 700;
+  cursor: pointer;
+}
