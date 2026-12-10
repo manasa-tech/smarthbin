@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 
 const navigation = [
-  { name: "Dashboard", path: "/", icon: LayoutDashboard },
+  { name: "Dashboard", path: "/dashboard", icon: LayoutDashboard },
   { name: "City Simulator", path: "/simulator", icon: Map },
   { name: "AI Waste Classifier", path: "/classifier", icon: Recycle },
   { name: "Route Optimizer", path: "/routes", icon: Route },
