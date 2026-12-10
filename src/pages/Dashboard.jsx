@@ -9,7 +9,7 @@ import {
 import { useNavigate } from "react-router-dom";
 import "../style/dashboard.css";
 
-const API = "http://localhost:8000";
+const API = import.meta.env.VITE_API_URL || "http://127.0.0.1:5000";
 
 const wasteTypes = [
   { name: "Organic", value: 45, color: "#16b86a" },

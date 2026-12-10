@@ -225,9 +225,9 @@ export default function FloatingAssistant() {
 
     try {
       const response = await axios.post(
-        `${API_BASE_URL}/api/assistant/chat`,
+        `${API_BASE_URL}/api/ai/chat`,
         { message: userText },
-        { timeout: 5000 }
+        { timeout: 120000}
       );
       const aiReply =
         response.data?.reply ||
@@ -235,7 +235,8 @@ export default function FloatingAssistant() {
         getOfflineReply(userText);
 
       setMessages((prev) => [...prev, { sender: "ai", text: aiReply }]);
-    } catch {
+    } catch (error) {
+      console.log("Chat error:", error.message, error.response?.data);
       setMessages((prev) => [
         ...prev,
         { sender: "ai", text: getOfflineReply(userText) },

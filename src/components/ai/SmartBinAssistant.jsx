@@ -235,7 +235,7 @@ export default function FloatingAssistant() {
 
     try {
       const response = await axios.post(
-        `${API_BASE_URL}/api/assistant/chat`,
+        `${API_BASE_URL}/api/ai/chat`,
         { message: userText },
         { timeout: 5000 } // 5s timeout for fallback
       );

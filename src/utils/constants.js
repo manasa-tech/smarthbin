@@ -3,7 +3,7 @@
 
 export const API_ENDPOINTS = {
   BASE: API_BASE_URL,
-  ASSISTANT_CHAT: "/api/assistant/chat",
+  ASSISTANT_CHAT: "/api/ai/chat",
   BINS: "/api/bins",
   ROUTES: "/api/routes",
   REPORTS: "/api/reports",

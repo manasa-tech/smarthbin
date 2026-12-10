@@ -38,7 +38,7 @@ export default function SmartAssistant() {
     setSending(true);
 
     try {
-      const response = await api.post("/api/assistant/chat", {
+      const response = await api.post("/api/ai/chat", {
         message: question,
       });
 

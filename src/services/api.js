@@ -1,73 +1,63 @@
-﻿import axios from "axios";
-import { API_BASE_URL, API_ENDPOINTS } from "../utils/constants";
+﻿const API_BASE = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
 
-const api = axios.create({
-  baseURL: API_BASE_URL,
-  timeout: 15000,
-  headers: {
-    "Content-Type": "application/json",
-  },
-});
+export async function checkBackendHealth() {
+  const res = await fetch(`${API_BASE}/api/health`);
+  if (!res.ok) throw new Error(`Health check failed (${res.status})`);
+  return res.json();
+}
 
-// Log API errors clearly during development.
-api.interceptors.response.use(
-  (response) => response,
-  (error) => {
-    const message = error.response
-      ? `API error ${error.response.status}: ${
-          error.response.data?.detail || error.message
-        }`
-      : error.code === "ECONNABORTED"
-      ? "The server took too long to respond."
-      : "Cannot connect to the backend. Check whether FastAPI is running.";
+export async function fetchBins() {
+  const res = await fetch(`${API_BASE}/api/bins`);
+  if (!res.ok) throw new Error(`Failed to fetch bins (${res.status})`);
+  return res.json();
+}
 
-    console.error(message);
-    return Promise.reject(error);
-  }
-);
+export async function updateBinFill(binId, fillLevel) {
+  const res = await fetch(`${API_BASE}/api/bins/${encodeURIComponent(binId)}/fill`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ fillLevel }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `Failed to update bin (${res.status})`);
+  return data;
+}
 
-// Health check
-export const checkHealth = async () => {
-  const response = await api.get(API_ENDPOINTS.HEALTH);
-  return response.data;
-};
+export async function fetchReports() {
+  const res = await fetch(`${API_BASE}/api/reports`);
+  if (!res.ok) throw new Error(`Failed to fetch reports (${res.status})`);
+  return res.json();
+}
 
-// Fetch all smart bins
-export const getBins = async () => {
-  const response = await api.get(API_ENDPOINTS.BINS);
-  return Array.isArray(response.data)
-    ? response.data
-    : response.data.bins || [];
-};
+export async function submitReport({ binId, issueType, description }) {
+  const res = await fetch(`${API_BASE}/api/reports`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ binId, issueType, description }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `Failed to submit report (${res.status})`);
+  return data.report;
+}
 
-// Fetch a specific bin
-export const getBinById = async (binId) => {
-  const response = await api.get(`${API_ENDPOINTS.BINS}/${binId}`);
-  return response.data;
-};
+export async function sendAiChat(message, history = []) {
+  const res = await fetch(`${API_BASE}/api/ai/chat`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ message, history }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `Chat failed (${res.status})`);
+  return data.reply;
+}
 
-// Update a bin, for example its fill level
-export const updateBin = async (binId, updates) => {
-  const response = await api.patch(
-    `${API_ENDPOINTS.BINS}/${binId}`,
-    updates
-  );
-  return response.data;
-};
-
-// Fetch bins that need collection
-export const getPriorityBins = async () => {
-  const response = await api.get(API_ENDPOINTS.PRIORITY_BINS);
-  return Array.isArray(response.data)
-    ? response.data
-    : response.data.bins || [];
-};
-
-// Fetch dashboard statistics
-export const getDashboardStats = async () => {
-  const response = await api.get(API_ENDPOINTS.DASHBOARD_STATS);
-  return response.data;
-};
-
-// Default export for custom API calls
-export default api;
+export async function classifyWaste(itemDescription, binFillLevel) {
+  const res = await fetch(`${API_BASE}/api/ai/classify-waste`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ itemDescription, binFillLevel }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `Classification failed (${res.status})`);
+  return data.result;
+}
