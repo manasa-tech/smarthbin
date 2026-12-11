@@ -11,6 +11,7 @@ import RouteOptimizer from "./pages/RouteOptimizer";
 import OverflowPrediction from "./pages/OverflowPrediction";
 import CitizenReports from "./pages/CitizenReports";
 import ReportsHistory from "./pages/ReportsHistory";
+import SmartDisposal from "./pages/SmartDisposal";
 import FloatingAssistant from "./components/ai/FloatingAssistant";
 import "./App.css";
 
@@ -43,7 +44,16 @@ export default function App() {
     <Routes>
       <Route path="/" element={<Landing />} />
       <Route path="/signup" element={<Signup />} />
-
+      <Route
+        path="/smart-disposal"
+        element={
+          <ProtectedRoute>
+            <AppShell mobileOpen={mobileOpen} setMobileOpen={setMobileOpen}>
+              <SmartDisposal />
+            </AppShell>
+          </ProtectedRoute>
+        }
+      />
       <Route
         path="/dashboard"
         element={
