@@ -1,254 +1,502 @@
-﻿import { useState } from "react";
-import {
-  Recycle, LayoutDashboard, Map, Brain, Route, TrendingUp,
-  FileText, History, Trash2, ShieldCheck, AlertTriangle,
-  Siren, Bell, CalendarDays, ChevronDown, ChevronRight,
-  CheckCircle2, Clock3, Layers, Settings, MapPin
-} from "lucide-react";
-import {
-  ResponsiveContainer, PieChart, Pie, Cell, Tooltip
-} from "recharts";
-import { MapContainer, TileLayer, Marker, Popup, ZoomControl } from "react-leaflet";
-import L from "leaflet";
-import "leaflet/dist/leaflet.css";
-import "../styles/dashboard.css";
+﻿import React, { useEffect, useState } from "react";
+import "../style/Dashboard.css";
 
-const bins = [
-  { id: "045", location: "Koramangala", fill: 90, status: "Overflowing" },
-  { id: "032", location: "Indiranagar", fill: 80, status: "Nearly Full" },
-  { id: "078", location: "Whitefield", fill: 78, status: "Nearly Full" },
-  { id: "104", location: "HSR Layout", fill: 76, status: "Nearly Full" },
-  { id: "067", location: "Electronic City", fill: 72, status: "Nearly Full" },
+const NAV_ITEMS = [
+  { id: "dashboard", label: "Dashboard", path: "/dashboard", icon: "⊞" },
+  { id: "simulator", label: "City Simulator", path: "/city-simulator", icon: "🗺" },
+  { id: "classifier", label: "AI Waste Classifier", path: "/ai-classifier", icon: "♻" },
+  { id: "optimizer", label: "Route Optimizer", path: "/route-optimizer", icon: "☍" },
+  { id: "prediction", label: "Overflow Prediction", path: "/overflow-prediction", icon: "📈" },
+  { id: "reports", label: "Citizen Reports", path: "/citizen-reports", icon: "📄" },
+  { id: "history", label: "Reports History", path: "/reports-history", icon: "🕒" },
 ];
 
-const reports = [
-  { id: "#321", location: "BTM Layout", issue: "Overflowing bin", status: "Open", time: "2 hours ago" },
-  { id: "#320", location: "JP Nagar", issue: "Damaged bin", status: "In Progress", time: "4 hours ago" },
-  { id: "#319", location: "Koramangala", issue: "Garbage not collected", status: "Resolved", time: "6 hours ago" },
-  { id: "#318", location: "Whitefield", issue: "Overflowing bin", status: "Open", time: "8 hours ago" },
-  { id: "#317", location: "Indiranagar", issue: "Bin cleaning needed", status: "Resolved", time: "1 day ago" },
+const CATEGORIES = [
+  { label: "Organic", pct: 45, color: "#159a63" },
+  { label: "Recyclable", pct: 30, color: "#3b82f6" },
+  { label: "Plastic", pct: 15, color: "#f59e0b" },
+  { label: "Others", pct: 10, color: "#64748b" },
 ];
 
-const wasteData = [
-  { name: "Organic", value: 45, color: "#18b66a" },
-  { name: "Recyclable", value: 30, color: "#4388ff" },
-  { name: "Plastic", value: 15, color: "#ffb51b" },
-  { name: "Others", value: 10, color: "#91a4bb" },
-];
-
-const navItems = [
-  { label: "Dashboard", icon: LayoutDashboard },
-  { label: "City Simulator", icon: Map },
-  { label: "AI Waste Classifier", icon: Brain },
-  { label: "Route Optimizer", icon: Route },
-  { label: "Overflow Prediction", icon: TrendingUp },
-  { label: "Citizen Reports", icon: FileText },
-  { label: "Reports History", icon: History },
-];
-
-const locations = [
-  { id: "045", position: [12.9352, 77.6245], fill: 90 },
-  { id: "032", position: [12.9784, 77.6408], fill: 80 },
-  { id: "078", position: [12.9698, 77.7500], fill: 78 },
-  { id: "104", position: [12.9116, 77.6474], fill: 76 },
-  { id: "067", position: [12.8399, 77.6770], fill: 72 },
-  { id: "021", position: [12.9716, 77.5946], fill: 43 },
-  { id: "052", position: [12.9560, 77.5800], fill: 32 },
-  { id: "063", position: [12.9950, 77.6050], fill: 55 },
-  { id: "019", position: [12.9200, 77.5900], fill: 49 },
-  { id: "088", position: [13.0100, 77.6350], fill: 38 },
-  { id: "093", position: [12.9050, 77.7000], fill: 66 },
-  { id: "017", position: [12.9500, 77.6800], fill: 28 },
-];
-
-function createBinIcon(fill) {
-  const color = fill >= 85 ? "#ff4854" : fill >= 70 ? "#ffb51b" : "#13bd79";
-  return L.divIcon({
-    className: "bin-map-icon",
-    html: `<div style="background:${color}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5"><path d="M3 6h18M8 6V4h8v2m-11 0 1 14h12l1-14M10 10v6m4-6v6"/></svg></div>`,
-    iconSize: [29, 29],
-    iconAnchor: [14, 14],
+export default function Dashboard({ onNavigate }) {
+  const [search, setSearch] = useState("");
+  const [liveSync, setLiveSync] = useState(true);
+  const [timeframe, setTimeframe] = useState("This Week");
+  const [zoom, setZoom] = useState(1);
+  const [fetchError, setFetchError] = useState(true);
+  const [bins, setBins] = useState([]);
+  const [reports, setReports] = useState([]);
+  const [stats, setStats] = useState({
+    total: 0,
+    normal: 0,
+    nearlyFull: 0,
+    overflowing: 0,
+    liveCount: 28,
   });
-}
 
-function StatCard({ icon: Icon, value, label, trend, kind, negative }) {
-  return (
-    <article className="sb-stat-card">
-      <div className={`sb-stat-icon ${kind}`}><Icon size={23} strokeWidth={2.5} /></div>
-      <div className="sb-stat-info">
-        <h2>{value}</h2>
-        <p>{label}</p>
-      </div>
-      <div className={`sb-stat-trend ${negative ? "negative" : ""}`}>
-        {negative ? "↘" : "↗"} {trend}
-        <small>vs last week</small>
-      </div>
-    </article>
-  );
-}
-
-function PanelTitle({ title, subtitle, action }) {
-  return (
-    <div className="sb-panel-title">
-      <div><h3>{title}</h3>{subtitle && <p>{subtitle}</p>}</div>
-      {action}
-    </div>
-  );
-}
-
-export default function Dashboard() {
-  const [active, setActive] = useState("Dashboard");
-  const [period, setPeriod] = useState("This Week");
-  const [selectedBin, setSelectedBin] = useState("045");
-  const [notice, setNotice] = useState("");
-
-  function selectNav(label) {
-    setActive(label);
-    if (label !== "Dashboard") {
-      setNotice(`${label} selected. Connect this section to its page or backend route when ready.`);
+  const navigate = (path) => {
+    if (typeof onNavigate === "function") {
+      onNavigate(path);
     } else {
-      setNotice("");
+      window.location.assign(path);
     }
-  }
+  };
 
-  const activeBin = bins.find((bin) => bin.id === selectedBin) || bins[0];
+  const loadDashboardData = async () => {
+    setFetchError(false);
+    try {
+      const baseUrl = import.meta.env?.VITE_API_URL || "";
+      const res = await fetch(`${baseUrl}/api/dashboard/overview`);
+      if (!res.ok) throw new Error("Failed to fetch");
+      const data = await res.json();
+      setBins(Array.isArray(data.bins) ? data.bins : []);
+      setReports(Array.isArray(data.reports) ? data.reports : []);
+      if (data.stats) setStats((prev) => ({ ...prev, ...data.stats }));
+    } catch {
+      setFetchError(true);
+    }
+  };
+
+  useEffect(() => {
+    loadDashboardData();
+  }, []);
+
+  useEffect(() => {
+    if (!liveSync) return;
+    const id = setInterval(loadDashboardData, 30000);
+    return () => clearInterval(id);
+  }, [liveSync]);
+
+  const radius = 52;
+  const circumference = 2 * Math.PI * radius;
+  let cumulativePct = 0;
+
+  const filteredBins = bins.filter((b) =>
+    `${b.id ?? ""} ${b.location ?? ""}`.toLowerCase().includes(search.toLowerCase())
+  );
 
   return (
-    <div className="sb-app">
-      <aside className="sb-sidebar">
-        <div className="sb-brand">
-          <div className="sb-brand-icon"><Recycle size={28} /></div>
-          <div><h1>SmartBin</h1><p>Smart Waste Management</p></div>
+    <div className="db-shell">
+      <aside className="db-sidebar">
+        <div className="db-brand">
+          <div className="db-brand-icon">🗑</div>
+          <div>
+            <div className="db-brand-title">SmartBin</div>
+            <div className="db-brand-sub">Smart Waste Management</div>
+          </div>
         </div>
 
-        <div className="sb-nav-caption">WORKSPACE</div>
-        <nav className="sb-navigation">
-          {navItems.map(({ label, icon: Icon }) => (
-            <button key={label} className={`sb-nav-item ${active === label ? "active" : ""}`} onClick={() => selectNav(label)}>
-              <Icon size={21} /><span>{label}</span>
+        <div className="db-nav-heading">MAIN MENU</div>
+        <nav className="db-nav">
+          {NAV_ITEMS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => navigate(item.path)}
+              className={`db-nav-item ${item.id === "dashboard" ? "is-active" : ""}`}
+            >
+              <span className="db-nav-icon">{item.icon}</span>
+              <span>{item.label}</span>
             </button>
           ))}
         </nav>
-
-        <div className="sb-sidebar-bottom">
-          <div className="sb-online-dot" />
-          <div><strong>Waste Management</strong><p>A cleaner city starts here.</p></div>
-          <Recycle size={27} className="sb-sidebar-leaf" />
-        </div>
       </aside>
 
-      <main className="sb-main">
-        <header className="sb-topbar">
-          <div className="sb-topbar-title">
-            <span className="sb-wave">👋</span>
-            <div><h2>Hello, Welcome back!</h2><p>Here's the real-time overview of your city's waste management.</p></div>
+      <div className="db-main">
+        <header className="db-topbar">
+          <div className="db-search-box">
+            <span className="db-search-icon">🔍</span>
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search SmartBin, bins, routes..."
+              aria-label="Search SmartBin, bins, routes"
+            />
+            <kbd className="db-kbd">Ctrl+K</kbd>
           </div>
-          <div className="sb-topbar-right">
-            <div className="sb-date"><CalendarDays size={16}/><span>Oct 21, 2026<small>Wednesday</small></span></div>
-            <button className="sb-bell" aria-label="Notifications" onClick={() => setNotice("You have 3 notifications to review.")}><Bell size={20}/><i/></button>
-            <div className="sb-user-avatar">V</div>
-            <div className="sb-user"><strong>Videesha</strong><span>Admin</span></div>
-            <ChevronDown size={15}/>
+
+          <div className="db-topbar-right">
+            <div className="db-live-pill">
+              <span className="db-dot" />
+              {stats.liveCount} Bins Live
+            </div>
+
+            <button
+              type="button"
+              className="db-bell-btn"
+              aria-label="Notifications"
+              onClick={() => navigate("/citizen-reports")}
+            >
+              🔔
+              <span className="db-badge-count">2</span>
+            </button>
+
+            <button
+              type="button"
+              className="db-profile-btn"
+              onClick={() => navigate("/profile")}
+            >
+              <span className="db-avatar">SB</span>
+              <span className="db-profile-meta">
+                <strong>SmartBin Admin</strong>
+                <small>Administrator</small>
+              </span>
+              <span className="db-chevron">⌄</span>
+            </button>
           </div>
         </header>
 
-        {notice && <div className="sb-notice"><span>{notice}</span><button onClick={() => setNotice("")}>Dismiss ×</button></div>}
-
-        <section className="sb-stat-grid">
-          <StatCard icon={Trash2} value="124" label="Total Bins" trend="+12%" kind="green"/>
-          <StatCard icon={ShieldCheck} value="86" label="Normal Bins" trend="+8%" kind="green"/>
-          <StatCard icon={AlertTriangle} value="28" label="Nearly Full" trend="+5%" kind="amber"/>
-          <StatCard icon={Siren} value="10" label="Overflowing" trend="-3%" kind="red" negative/>
-        </section>
-
-        <section className="sb-middle-grid">
-          <article className="sb-panel sb-map-panel">
-            <PanelTitle title="Bin Locations" subtitle="Real-time status of all bins in the city"
-              action={<div className="sb-legend"><span><i className="green-dot"/>Normal</span><span><i className="amber-dot"/>Nearly Full</span><span><i className="red-dot"/>Overflowing</span></div>}/>
-            <div className="sb-map-wrap">
-              <MapContainer center={[12.955, 77.625]} zoom={12} zoomControl={false} scrollWheelZoom={true}>
-                <TileLayer
-                  attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-                  url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
-                />
-                {locations.map((bin) => (
-                  <Marker key={bin.id} position={bin.position} icon={createBinIcon(bin.fill)} eventHandlers={{ click: () => setSelectedBin(bin.id) }}>
-                    <Popup><strong>Bin #{bin.id}</strong><br/>{bin.fill}% full<br/>{bin.fill >= 85 ? "Overflowing" : bin.fill >= 70 ? "Nearly full" : "Normal"}</Popup>
-                  </Marker>
-                ))}
-                <ZoomControl position="bottomright"/>
-              </MapContainer>
-              <div className="sb-map-layer"><Layers size={19}/></div>
-              <div className="sb-map-selected">
-                <span className={activeBin.fill >= 85 ? "pin-red" : "pin-green"}><Trash2 size={15}/></span>
-                <div><strong>Bin #{activeBin.id}</strong><small>{activeBin.fill}% Full · {activeBin.location}</small></div>
-                <ChevronRight size={17}/>
-              </div>
-              <div className="sb-map-city"><MapPin size={14}/> Bengaluru</div>
+        <main className="db-content">
+          <section className="db-welcome">
+            <span className="db-wave" aria-hidden="true">👋</span>
+            <div>
+              <h1>Hello, Welcome back!</h1>
+              <p>Here&apos;s the real-time overview of your city&apos;s waste management.</p>
             </div>
-          </article>
+          </section>
 
-          <div className="sb-right-stack">
-            <article className="sb-panel sb-waste-panel">
-              <PanelTitle title="Waste Distribution" action={<select value={period} onChange={(e) => setPeriod(e.target.value)} aria-label="Waste distribution period"><option>This Week</option><option>This Month</option><option>This Year</option></select>}/>
-              <div className="sb-waste-content">
-                <div className="sb-donut-wrap">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                      <Pie data={wasteData} dataKey="value" nameKey="name" innerRadius="62%" outerRadius="90%" paddingAngle={2} stroke="none">
-                        {wasteData.map((entry) => <Cell key={entry.name} fill={entry.color}/>)}
-                      </Pie>
-                      <Tooltip formatter={(value) => `${value}%`}/>
-                    </PieChart>
-                  </ResponsiveContainer>
-                  <div className="sb-donut-center"><strong>{period === "This Week" ? "2.4T" : period === "This Month" ? "9.8T" : "112T"}</strong><span>Total Waste</span></div>
+          {fetchError && (
+            <div className="db-alert" role="alert">
+              <div className="db-alert-left">
+                <span className="db-alert-icon">⚠</span>
+                <span>Failed to fetch</span>
+              </div>
+              <button type="button" className="db-retry-btn" onClick={loadDashboardData}>
+                Retry
+              </button>
+            </div>
+          )}
+
+          <section className="db-section-head">
+            <div>
+              <div className="db-eyebrow">CITY OPERATIONS</div>
+              <h2 className="db-page-title">Dashboard</h2>
+              <p className="db-page-sub">
+                Monitor bin activity and collection priorities in one place.
+              </p>
+            </div>
+
+            <div className="db-actions">
+              <button
+                type="button"
+                className={`db-sync-btn ${liveSync ? "is-on" : ""}`}
+                onClick={() => setLiveSync((prev) => !prev)}
+              >
+                <span className="db-sync-dot" />
+                Live Sync: {liveSync ? "ON" : "OFF"}
+              </button>
+              <button type="button" className="db-refresh-btn" onClick={loadDashboardData}>
+                ↻ Refresh
+              </button>
+            </div>
+          </section>
+
+          <section className="db-kpi-grid">
+            <div className="db-kpi-card">
+              <div className="db-kpi-icon is-green">🗑</div>
+              <div>
+                <div className="db-kpi-top">
+                  <span>Total Bins</span>
+                  <span className="db-tag is-green">Live</span>
                 </div>
-                <div className="sb-waste-legend">
-                  {wasteData.map((item) => <div key={item.name}><span><i style={{background:item.color}}/>{item.name}</span><strong>{item.value}%</strong></div>)}
+                <div className="db-kpi-value">{stats.total}</div>
+                <div className="db-kpi-sub">Registered bins</div>
+              </div>
+            </div>
+
+            <div className="db-kpi-card">
+              <div className="db-kpi-icon is-mint">🛡</div>
+              <div>
+                <div className="db-kpi-top">
+                  <span>Normal Bins</span>
+                  <span className="db-tag is-green">Normal</span>
+                </div>
+                <div className="db-kpi-value">{stats.normal}</div>
+                <div className="db-kpi-sub">Within fill threshold</div>
+              </div>
+            </div>
+
+            <div className="db-kpi-card">
+              <div className="db-kpi-icon is-amber">⚠</div>
+              <div>
+                <div className="db-kpi-top">
+                  <span>Nearly Full</span>
+                  <span className="db-tag is-amber">Priority</span>
+                </div>
+                <div className="db-kpi-value">{stats.nearlyFull}</div>
+                <div className="db-kpi-sub">Require monitoring</div>
+              </div>
+            </div>
+
+            <div className="db-kpi-card">
+              <div className="db-kpi-icon is-rose">🚨</div>
+              <div>
+                <div className="db-kpi-top">
+                  <span>Overflowing</span>
+                  <span className="db-tag is-rose">Urgent</span>
+                </div>
+                <div className="db-kpi-value">{stats.overflowing}</div>
+                <div className="db-kpi-sub">Need urgent attention</div>
+              </div>
+            </div>
+          </section>
+
+          <section className="db-disposal-banner">
+            <div className="db-disposal-left">
+              <div className="db-disposal-icon">♻</div>
+              <div>
+                <h3>Smart Disposal &amp; Cleaning</h3>
+                <p>
+                  Find collection vehicles, report roadside waste, and track your civic complaints.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              className="db-disposal-btn"
+              onClick={() => navigate("/nearest-disposal")}
+            >
+              Open Smart Disposal →
+            </button>
+          </section>
+
+          <section className="db-analytics-grid">
+            <div className="db-map-card">
+              <div
+                className="db-map-canvas"
+                style={{ transform: `scale(${zoom})` }}
+              >
+                <button
+                  type="button"
+                  className="db-layers-btn"
+                  aria-label="Map layers"
+                  onClick={() => setZoom(1)}
+                >
+                  Layers
+                </button>
+
+                <div className="db-map-overlay">
+                  <p>Bin locations will appear here when backend data is available.</p>
+                  <span>Bengaluru</span>
+                </div>
+
+                <div className="db-zoom-controls">
+                  <button
+                    type="button"
+                    onClick={() => setZoom((z) => Math.min(1.25, +(z + 0.1).toFixed(2)))}
+                    aria-label="Zoom in"
+                  >
+                    +
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setZoom((z) => Math.max(0.9, +(z - 0.1).toFixed(2)))}
+                    aria-label="Zoom out"
+                  >
+                    −
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setZoom(1)}
+                    aria-label="Reset view"
+                  >
+                    ⌖
+                  </button>
                 </div>
               </div>
-            </article>
 
-            <article className="sb-panel sb-progress-panel">
-              <PanelTitle title="Collection Progress" action={<select value={period} onChange={(e) => setPeriod(e.target.value)} aria-label="Collection period"><option>This Week</option><option>This Month</option><option>This Year</option></select>}/>
-              <div className="sb-progress-track"><span style={{width:"78%"}}/></div>
-              <strong className="sb-progress-percent">78%</strong>
-              <div className="sb-progress-stats">
-                <div><span className="progress-icon green"><CheckCircle2 size={16}/></span><strong>96<small>Bins Collected</small></strong></div>
-                <div><span className="progress-icon orange"><Clock3 size={16}/></span><strong>28<small>Pending</small></strong></div>
-                <div><span className="progress-icon blue"><Trash2 size={16}/></span><strong>124<small>Total Bins</small></strong></div>
+              <div className="db-map-footer">
+                <span>📍 Bin status overview · 100%</span>
               </div>
-            </article>
-          </div>
-        </section>
+            </div>
 
-        <section className="sb-bottom-grid">
-          <article className="sb-panel sb-table-panel">
-            <PanelTitle title="Bins Needing Attention" action={<button className="sb-view-all" onClick={() => setNotice("Showing all bins that need attention.")}>View All <ChevronRight size={14}/></button>}/>
-            <div className="sb-table-scroll"><table>
-              <thead><tr><th>Bin ID</th><th>Location</th><th>Fill Level</th><th>Status</th><th/></tr></thead>
-              <tbody>{bins.map((bin) => <tr key={bin.id} onClick={() => setSelectedBin(bin.id)} className={selectedBin === bin.id ? "sb-row-selected" : ""}>
-                <td><strong>#{bin.id}</strong></td><td>{bin.location}</td>
-                <td><div className="sb-fill-cell"><span>{bin.fill}%</span><div><i style={{width:`${bin.fill}%`,background:bin.fill >= 85 ? "#ff4c55" : "#ffb51b"}}/></div></div></td>
-                <td><span className={`sb-status ${bin.status === "Overflowing" ? "status-red" : "status-amber"}`}>{bin.status}</span></td>
-                <td><ChevronRight size={15}/></td>
-              </tr>)}</tbody>
-            </table></div>
-          </article>
+            <div className="db-side-stack">
+              <div className="db-card db-donut-card">
+                <div className="db-donut-wrap">
+                  <svg viewBox="0 0 140 140" className="db-donut-svg">
+                    <g transform="rotate(-90 70 70)">
+                      {CATEGORIES.map((cat) => {
+                        const dash = (cat.pct / 100) * circumference;
+                        const offset = -(cumulativePct / 100) * circumference;
+                        cumulativePct += cat.pct;
+                        return (
+                          <circle
+                            key={cat.label}
+                            cx="70"
+                            cy="70"
+                            r={radius}
+                            fill="none"
+                            stroke={cat.color}
+                            strokeWidth="18"
+                            strokeDasharray={`${dash} ${circumference}`}
+                            strokeDashoffset={offset}
+                          />
+                        );
+                      })}
+                    </g>
+                  </svg>
+                  <div className="db-donut-center">
+                    <strong>100%</strong>
+                    <span>Categories</span>
+                  </div>
+                </div>
 
-          <article className="sb-panel sb-table-panel">
-            <PanelTitle title="Recent Citizen Reports" action={<button className="sb-view-all" onClick={() => selectNav("Citizen Reports")}>View All <ChevronRight size={14}/></button>}/>
-            <div className="sb-table-scroll"><table>
-              <thead><tr><th>ID</th><th>Location</th><th>Issue</th><th>Status</th><th>Time</th></tr></thead>
-              <tbody>{reports.map((report) => <tr key={report.id}>
-                <td><strong>{report.id}</strong></td><td>{report.location}</td><td>{report.issue}</td>
-                <td><span className={`sb-status ${report.status === "Open" ? "status-red" : report.status === "Resolved" ? "status-green" : "status-amber"}`}>{report.status}</span></td><td>{report.time}</td>
-              </tr>)}</tbody>
-            </table></div>
-          </article>
-        </section>
-        <footer className="sb-footer"><span><i className="green-dot"/> SmartBin AI system operational</span><span>Smart Waste Management · Dashboard preview</span></footer>
-      </main>
+                <ul className="db-legend">
+                  {CATEGORIES.map((cat) => (
+                    <li key={cat.label}>
+                      <span className="db-legend-name">
+                        <i style={{ backgroundColor: cat.color }} />
+                        {cat.label}
+                      </span>
+                      <strong>{cat.pct}%</strong>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="db-card db-progress-card">
+                <div className="db-progress-head">
+                  <div>
+                    <h3>Collection Progress</h3>
+                    <p>Based on current bin status</p>
+                  </div>
+                  <select
+                    value={timeframe}
+                    onChange={(e) => setTimeframe(e.target.value)}
+                    aria-label="Collection timeframe"
+                    className="db-select"
+                  >
+                    <option>This Week</option>
+                    <option>Today</option>
+                    <option>This Month</option>
+                  </select>
+                </div>
+
+                <div className="db-progress-row">
+                  <div className="db-progress-track">
+                    <div className="db-progress-fill" style={{ width: "0%" }} />
+                  </div>
+                  <span className="db-progress-pct">0%</span>
+                </div>
+
+                <div className="db-mini-stats">
+                  <div>
+                    <span className="db-mini-icon is-green">✓</span>
+                    <strong>{stats.normal}</strong>
+                    <small>Normal</small>
+                  </div>
+                  <div>
+                    <span className="db-mini-icon is-amber">◔</span>
+                    <strong>{stats.nearlyFull}</strong>
+                    <small>Pending</small>
+                  </div>
+                  <div>
+                    <span className="db-mini-icon is-slate">🗑</span>
+                    <strong>{stats.total}</strong>
+                    <small>Total Bins</small>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section className="db-tables-grid">
+            <div className="db-card">
+              <div className="db-table-head">
+                <div>
+                  <h3>Bins Needing Attention</h3>
+                  <p>Highest fill levels first</p>
+                </div>
+                <button
+                  type="button"
+                  className="db-view-all"
+                  onClick={() => navigate("/route-optimizer")}
+                >
+                  View All →
+                </button>
+              </div>
+              <table className="db-table">
+                <thead>
+                  <tr>
+                    <th>Bin ID</th>
+                    <th>Location</th>
+                    <th>Fill Level</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredBins.length === 0 ? (
+                    <tr>
+                      <td colSpan={4} className="db-empty">
+                        Unable to load bins.
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredBins.map((bin) => (
+                      <tr key={bin.id}>
+                        <td>{bin.id}</td>
+                        <td>{bin.location}</td>
+                        <td>{bin.fillLevel}%</td>
+                        <td>{bin.status}</td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="db-card">
+              <div className="db-table-head">
+                <div>
+                  <h3>Recent Citizen Reports</h3>
+                  <p>Latest submitted reports</p>
+                </div>
+                <button
+                  type="button"
+                  className="db-view-all"
+                  onClick={() => navigate("/citizen-reports")}
+                >
+                  View All →
+                </button>
+              </div>
+              <table className="db-table">
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Location</th>
+                    <th>Issue</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {reports.length === 0 ? (
+                    <tr>
+                      <td colSpan={4} className="db-empty">
+                        No citizen reports available yet.
+                      </td>
+                    </tr>
+                  ) : (
+                    reports.map((rep) => (
+                      <tr key={rep.id}>
+                        <td>{rep.id}</td>
+                        <td>{rep.location}</td>
+                        <td>{rep.issue}</td>
+                        <td>{rep.status}</td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <footer className="db-footer">
+            <span>♻ SmartBin AI</span>
+            <span>Smart Waste Management Dashboard</span>
+          </footer>
+        </main>
+      </div>
     </div>
   );
 }

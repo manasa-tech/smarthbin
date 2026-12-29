@@ -1,5 +1,6 @@
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+﻿import { BrowserRouter, Routes, Route } from "react-router-dom";
 import LandingPage from "./pages/LandingPage";
+import SignupPage from "./pages/SignupPage";
 import AuthPage from "./pages/AuthPage";
 import Dashboard from "./pages/Dashboard";
 import ProfilePage from "./pages/ProfilePage";
@@ -21,7 +22,7 @@ function App() {
 
       <Routes>
         <Route path="/" element={<LandingPage />} />
-        <Route path="/signup" element={<AuthPage />} />
+        <Route path="/signup" element={<SignupPage />} />
         <Route path="/login" element={<AuthPage />} />
 
         <Route path="/dashboard" element={<Dashboard />} />
