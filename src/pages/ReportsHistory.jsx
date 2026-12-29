@@ -1,4 +1,5 @@
-﻿import { useMemo, useState } from "react";
+﻿import { useNavigate } from "react-router-dom";
+import { useMemo, useState } from "react";
 import {
   Recycle, LayoutDashboard, Map, Brain, Route, TrendingUp,
   FileText, History, Bell, UserRound, Menu, Home, ChevronRight,
@@ -113,10 +114,18 @@ export default function ReportsHistory() {
   const open=reports.filter(r=>r.status==="Open").length;
   const resolutionRate=reports.length?Math.round(resolved/reports.length*100):0;
 
+  const goTo = useNavigate();
   function navigate(label) {
-    if(label==="Reports History")return;
-    window.dispatchEvent(new CustomEvent("smartbin-nav",{detail:label}));
-    setNotice(`${label} selected. Connect it to your existing route in App.jsx.`);
+    const paths = {
+      "Dashboard": "/",
+      "City Simulator": "/simulator",
+      "AI Waste Classifier": "/classifier",
+      "Route Optimizer": "/optimizer",
+      "Overflow Prediction": "/overflow",
+      "Citizen Reports": "/reports",
+      "Reports History": "/history",
+    };
+    goTo(paths[label]);
   }
 
   function exportCsv() {

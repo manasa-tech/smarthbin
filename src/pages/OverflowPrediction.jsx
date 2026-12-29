@@ -1,4 +1,5 @@
-﻿import { useState } from "react";
+﻿import { useNavigate } from "react-router-dom";
+import { useState } from "react";
 import {
   Recycle, LayoutDashboard, Map, Brain, Route, TrendingUp,
   FileText, History, Bell, UserRound, Menu, Home, ChevronDown,
@@ -96,12 +97,18 @@ export default function OverflowPrediction() {
     ? [{day:"9 AM",high:8,medium:18,normal:41},{day:"11 AM",high:12,medium:22,normal:29},{day:"1 PM",high:18,medium:25,normal:23},{day:"3 PM",high:25,medium:29,normal:17},{day:"5 PM",high:32,medium:34,normal:12}]
     : [{day:"Oct 3",high:8,medium:18,normal:41},{day:"Oct 4",high:10,medium:23,normal:27},{day:"Oct 5",high:13,medium:25,normal:28},{day:"Oct 6",high:22,medium:30,normal:21},{day:"Oct 7",high:24,medium:21,normal:13},{day:"Oct 8",high:34,medium:25,normal:9},{day:"Oct 9",high:47,medium:31,normal:7}];
 
+  const goTo = useNavigate();
   function navigate(label) {
-    setActive(label);
-    if (label !== "Overflow Prediction") {
-      window.dispatchEvent(new CustomEvent("smartbin-nav", {detail:label}));
-      setNotice(`${label} selected. Connect this menu item to its page route when ready.`);
-    } else setNotice("");
+    const paths = {
+      "Dashboard": "/",
+      "City Simulator": "/simulator",
+      "AI Waste Classifier": "/classifier",
+      "Route Optimizer": "/optimizer",
+      "Overflow Prediction": "/overflow",
+      "Citizen Reports": "/reports",
+      "Reports History": "/history",
+    };
+    goTo(paths[label]);
   }
 
   return (

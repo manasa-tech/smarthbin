@@ -1,58 +1,145 @@
-﻿import React, { useEffect, useState } from "react";
+﻿import React, { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { MapContainer, TileLayer, CircleMarker, Popup, useMap } from "react-leaflet";
+import {
+  LayoutGrid,
+  Map,
+  Brain,
+  GitFork,
+  TrendingUp,
+  FileText,
+  History,
+} from "lucide-react";
+import "leaflet/dist/leaflet.css";
 import "../style/Dashboard.css";
 
 const NAV_ITEMS = [
-  { id: "dashboard", label: "Dashboard", path: "/dashboard", icon: "⊞" },
-  { id: "simulator", label: "City Simulator", path: "/city-simulator", icon: "🗺" },
-  { id: "classifier", label: "AI Waste Classifier", path: "/ai-classifier", icon: "♻" },
-  { id: "optimizer", label: "Route Optimizer", path: "/route-optimizer", icon: "☍" },
-  { id: "prediction", label: "Overflow Prediction", path: "/overflow-prediction", icon: "📈" },
-  { id: "reports", label: "Citizen Reports", path: "/citizen-reports", icon: "📄" },
-  { id: "history", label: "Reports History", path: "/reports-history", icon: "🕒" },
+  { id: "dashboard", label: "Dashboard", path: "/dashboard", Icon: LayoutGrid },
+  { id: "simulator", label: "City Simulator", path: "/city-simulator", Icon: Map },
+  { id: "classifier", label: "AI Waste Classifier", path: "/ai-classifier", Icon: Brain },
+  { id: "optimizer", label: "Route Optimizer", path: "/route-optimizer", Icon: GitFork },
+  { id: "prediction", label: "Overflow Prediction", path: "/overflow-prediction", Icon: TrendingUp },
+  { id: "reports", label: "Citizen Reports", path: "/citizen-reports", Icon: FileText },
+  { id: "history", label: "Reports History", path: "/reports-history", Icon: History },
 ];
 
-const CATEGORIES = [
-  { label: "Organic", pct: 45, color: "#159a63" },
-  { label: "Recyclable", pct: 30, color: "#3b82f6" },
-  { label: "Plastic", pct: 15, color: "#f59e0b" },
-  { label: "Others", pct: 10, color: "#64748b" },
+const CATEGORIES_BY_RANGE = {
+  "This Week": [
+    { label: "Organic", pct: 45, color: "#159a63" },
+    { label: "Recyclable", pct: 30, color: "#3b82f6" },
+    { label: "Plastic", pct: 15, color: "#f59e0b" },
+    { label: "Others", pct: 10, color: "#64748b" },
+  ],
+  Today: [
+    { label: "Organic", pct: 48, color: "#159a63" },
+    { label: "Recyclable", pct: 28, color: "#3b82f6" },
+    { label: "Plastic", pct: 16, color: "#f59e0b" },
+    { label: "Others", pct: 8, color: "#64748b" },
+  ],
+  "This Month": [
+    { label: "Organic", pct: 43, color: "#159a63" },
+    { label: "Recyclable", pct: 32, color: "#3b82f6" },
+    { label: "Plastic", pct: 14, color: "#f59e0b" },
+    { label: "Others", pct: 11, color: "#64748b" },
+  ],
+};
+
+const DEMO_BINS = [
+  { id: "SB-104", location: "MG Road / Trinity", lat: 12.9756, lng: 77.6066, fillLevel: 94, status: "Overflowing" },
+  { id: "SB-112", location: "Indiranagar 100ft Rd", lat: 12.9784, lng: 77.6408, fillLevel: 84, status: "Nearly Full" },
+  { id: "SB-119", location: "Koramangala 4th Block", lat: 12.9352, lng: 77.6245, fillLevel: 79, status: "Nearly Full" },
+  { id: "SB-125", location: "Jayanagar 4th Block", lat: 12.925, lng: 77.5938, fillLevel: 46, status: "Normal" },
+  { id: "SB-131", location: "Hebbal Flyover", lat: 13.0358, lng: 77.597, fillLevel: 52, status: "Normal" },
+  { id: "SB-138", location: "Whitefield Main Rd", lat: 12.9698, lng: 77.7499, fillLevel: 91, status: "Overflowing" },
 ];
+
+const DEMO_REPORTS = [
+  { id: "CR-401", location: "Indiranagar 12th Main", issue: "Lid jammed / overflow", status: "Open" },
+  { id: "CR-402", location: "Koramangala Sony Signal", issue: "Roadside bag dump", status: "Assigned" },
+  { id: "CR-403", location: "Jayanagar Shopping Complex", issue: "Missed morning pickup", status: "Resolved" },
+];
+
+const DEMO_STATS = {
+  total: 28,
+  normal: 18,
+  nearlyFull: 7,
+  overflowing: 3,
+  liveCount: 28,
+  collectionPct: 74,
+};
+
+const BENGALURU_CENTER = [12.9716, 77.5946];
+
+function RecenterControl({ center, focusCoords }) {
+  const map = useMap();
+  useEffect(() => {
+    if (focusCoords) {
+      map.flyTo(focusCoords, 14, { duration: 0.6 });
+    }
+  }, [focusCoords, map]);
+
+  return (
+    <button
+      type="button"
+      className="db-map-recenter"
+      onClick={() => map.setView(center, 12)}
+      title="Recenter on Bengaluru"
+    >
+      ⌖
+    </button>
+  );
+}
+
+function markerColor(fillLevel) {
+  if (fillLevel >= 90) return "#ef4444";
+  if (fillLevel >= 70) return "#f59e0b";
+  return "#159a63";
+}
 
 export default function Dashboard({ onNavigate }) {
+  const navigate = useNavigate();
   const [search, setSearch] = useState("");
   const [liveSync, setLiveSync] = useState(true);
   const [timeframe, setTimeframe] = useState("This Week");
-  const [zoom, setZoom] = useState(1);
-  const [fetchError, setFetchError] = useState(true);
-  const [bins, setBins] = useState([]);
-  const [reports, setReports] = useState([]);
-  const [stats, setStats] = useState({
-    total: 0,
-    normal: 0,
-    nearlyFull: 0,
-    overflowing: 0,
-    liveCount: 28,
-  });
+  const [backendOnline, setBackendOnline] = useState(false);
+  const [fetchError, setFetchError] = useState(false);
+  const [selectedBinId, setSelectedBinId] = useState("SB-104");
+  const [focusCoords, setFocusCoords] = useState(null);
+  const [bins, setBins] = useState(DEMO_BINS);
+  const [reports, setReports] = useState(DEMO_REPORTS);
+  const [stats, setStats] = useState(DEMO_STATS);
 
-  const navigate = (path) => {
-    if (typeof onNavigate === "function") {
-      onNavigate(path);
-    } else {
-      window.location.assign(path);
-    }
+  const go = (path) => {
+    if (typeof onNavigate === "function") onNavigate(path);
+    else navigate(path);
   };
 
   const loadDashboardData = async () => {
-    setFetchError(false);
     try {
       const baseUrl = import.meta.env?.VITE_API_URL || "";
       const res = await fetch(`${baseUrl}/api/dashboard/overview`);
-      if (!res.ok) throw new Error("Failed to fetch");
+      if (!res.ok) throw new Error("API unavailable");
       const data = await res.json();
-      setBins(Array.isArray(data.bins) ? data.bins : []);
-      setReports(Array.isArray(data.reports) ? data.reports : []);
-      if (data.stats) setStats((prev) => ({ ...prev, ...data.stats }));
+
+      const nextBins =
+        Array.isArray(data.bins) && data.bins.length
+          ? data.bins.map((b, i) => ({
+              id: b.id || `SB-${100 + i}`,
+              location: b.location || "Bengaluru",
+              lat: Number(b.lat ?? DEMO_BINS[i % DEMO_BINS.length].lat),
+              lng: Number(b.lng ?? DEMO_BINS[i % DEMO_BINS.length].lng),
+              fillLevel: Number(b.fillLevel ?? 50),
+              status: b.status || "Normal",
+            }))
+          : DEMO_BINS;
+
+      setBins(nextBins);
+      setReports(Array.isArray(data.reports) && data.reports.length ? data.reports : DEMO_REPORTS);
+      setStats((prev) => ({ ...prev, ...(data.stats || {}) }));
+      setBackendOnline(true);
+      setFetchError(false);
     } catch {
+      setBackendOnline(false);
       setFetchError(true);
     }
   };
@@ -63,17 +150,24 @@ export default function Dashboard({ onNavigate }) {
 
   useEffect(() => {
     if (!liveSync) return;
-    const id = setInterval(loadDashboardData, 30000);
-    return () => clearInterval(id);
+    const timer = setInterval(loadDashboardData, 30000);
+    return () => clearInterval(timer);
   }, [liveSync]);
+
+  const filteredBins = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const list = q
+      ? bins.filter((b) => `${b.id} ${b.location} ${b.status}`.toLowerCase().includes(q))
+      : bins;
+    return [...list].sort((a, b) => b.fillLevel - a.fillLevel);
+  }, [bins, search]);
+
+  const selectedBin = bins.find((b) => b.id === selectedBinId) || filteredBins[0] || DEMO_BINS[0];
+  const categories = CATEGORIES_BY_RANGE[timeframe] || CATEGORIES_BY_RANGE["This Week"];
 
   const radius = 52;
   const circumference = 2 * Math.PI * radius;
   let cumulativePct = 0;
-
-  const filteredBins = bins.filter((b) =>
-    `${b.id ?? ""} ${b.location ?? ""}`.toLowerCase().includes(search.toLowerCase())
-  );
 
   return (
     <div className="db-shell">
@@ -87,31 +181,34 @@ export default function Dashboard({ onNavigate }) {
         </div>
 
         <div className="db-nav-heading">MAIN MENU</div>
-        <nav className="db-nav">
-          {NAV_ITEMS.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => navigate(item.path)}
-              className={`db-nav-item ${item.id === "dashboard" ? "is-active" : ""}`}
-            >
-              <span className="db-nav-icon">{item.icon}</span>
-              <span>{item.label}</span>
-            </button>
-          ))}
+        <nav className="db-nav" aria-label="Main Menu">
+          {NAV_ITEMS.map(({ id, label, path, Icon }) => {
+            const active = id === "dashboard";
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => go(path)}
+                className={`db-nav-item ${active ? "is-active" : ""}`}
+                aria-current={active ? "page" : undefined}
+              >
+                <Icon className="db-nav-icon" size={20} strokeWidth={1.9} />
+                <span>{label}</span>
+              </button>
+            );
+          })}
         </nav>
       </aside>
 
       <div className="db-main">
         <header className="db-topbar">
           <div className="db-search-box">
-            <span className="db-search-icon">🔍</span>
+            <span>🔍</span>
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search SmartBin, bins, routes..."
-              aria-label="Search SmartBin, bins, routes"
             />
             <kbd className="db-kbd">Ctrl+K</kbd>
           </div>
@@ -121,28 +218,16 @@ export default function Dashboard({ onNavigate }) {
               <span className="db-dot" />
               {stats.liveCount} Bins Live
             </div>
-
-            <button
-              type="button"
-              className="db-bell-btn"
-              aria-label="Notifications"
-              onClick={() => navigate("/citizen-reports")}
-            >
+            <button type="button" className="db-bell-btn" onClick={() => go("/citizen-reports")}>
               🔔
-              <span className="db-badge-count">2</span>
+              <span className="db-badge-count">{reports.length}</span>
             </button>
-
-            <button
-              type="button"
-              className="db-profile-btn"
-              onClick={() => navigate("/profile")}
-            >
+            <button type="button" className="db-profile-btn" onClick={() => go("/profile")}>
               <span className="db-avatar">SB</span>
               <span className="db-profile-meta">
                 <strong>SmartBin Admin</strong>
                 <small>Administrator</small>
               </span>
-              <span className="db-chevron">⌄</span>
             </button>
           </div>
         </header>
@@ -156,11 +241,11 @@ export default function Dashboard({ onNavigate }) {
             </div>
           </section>
 
-          {fetchError && (
-            <div className="db-alert" role="alert">
+          {fetchError && !backendOnline && (
+            <div className="db-alert db-alert-demo" role="status">
               <div className="db-alert-left">
-                <span className="db-alert-icon">⚠</span>
-                <span>Failed to fetch</span>
+                <span>⚠</span>
+                <span>Backend unreachable — showing Bengaluru demo bin locations &amp; metrics.</span>
               </div>
               <button type="button" className="db-retry-btn" onClick={loadDashboardData}>
                 Retry
@@ -172,16 +257,14 @@ export default function Dashboard({ onNavigate }) {
             <div>
               <div className="db-eyebrow">CITY OPERATIONS</div>
               <h2 className="db-page-title">Dashboard</h2>
-              <p className="db-page-sub">
-                Monitor bin activity and collection priorities in one place.
-              </p>
+              <p className="db-page-sub">Monitor bin activity and collection priorities in one place.</p>
             </div>
 
             <div className="db-actions">
               <button
                 type="button"
                 className={`db-sync-btn ${liveSync ? "is-on" : ""}`}
-                onClick={() => setLiveSync((prev) => !prev)}
+                onClick={() => setLiveSync((v) => !v)}
               >
                 <span className="db-sync-dot" />
                 Live Sync: {liveSync ? "ON" : "OFF"}
@@ -247,67 +330,72 @@ export default function Dashboard({ onNavigate }) {
               <div className="db-disposal-icon">♻</div>
               <div>
                 <h3>Smart Disposal &amp; Cleaning</h3>
-                <p>
-                  Find collection vehicles, report roadside waste, and track your civic complaints.
-                </p>
+                <p>Find collection vehicles, report roadside waste, and track your civic complaints.</p>
               </div>
             </div>
-            <button
-              type="button"
-              className="db-disposal-btn"
-              onClick={() => navigate("/nearest-disposal")}
-            >
+            <button type="button" className="db-disposal-btn" onClick={() => go("/nearest-disposal")}>
               Open Smart Disposal →
             </button>
           </section>
 
           <section className="db-analytics-grid">
             <div className="db-map-card">
-              <div
-                className="db-map-canvas"
-                style={{ transform: `scale(${zoom})` }}
-              >
-                <button
-                  type="button"
-                  className="db-layers-btn"
-                  aria-label="Map layers"
-                  onClick={() => setZoom(1)}
-                >
-                  Layers
-                </button>
-
-                <div className="db-map-overlay">
-                  <p>Bin locations will appear here when backend data is available.</p>
-                  <span>Bengaluru</span>
+              <div className="db-map-header-inline">
+                <div>
+                  <h3>Bin Locations</h3>
+                  <p>Real-time status of all bins in Bengaluru</p>
                 </div>
-
-                <div className="db-zoom-controls">
-                  <button
-                    type="button"
-                    onClick={() => setZoom((z) => Math.min(1.25, +(z + 0.1).toFixed(2)))}
-                    aria-label="Zoom in"
-                  >
-                    +
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setZoom((z) => Math.max(0.9, +(z - 0.1).toFixed(2)))}
-                    aria-label="Zoom out"
-                  >
-                    −
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setZoom(1)}
-                    aria-label="Reset view"
-                  >
-                    ⌖
-                  </button>
+                <div className="db-map-legend-inline">
+                  <span><i style={{ background: "#159a63" }} /> Normal</span>
+                  <span><i style={{ background: "#f59e0b" }} /> Nearly Full</span>
+                  <span><i style={{ background: "#ef4444" }} /> Overflowing</span>
                 </div>
               </div>
 
+              <div className="db-leaflet-wrap">
+                <MapContainer
+                  center={BENGALURU_CENTER}
+                  zoom={12}
+                  scrollWheelZoom={false}
+                  className="db-leaflet-map"
+                >
+                  <TileLayer
+                    attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+                    url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                  />
+                  <RecenterControl center={BENGALURU_CENTER} focusCoords={focusCoords} />
+                  {filteredBins.map((bin) => (
+                    <CircleMarker
+                      key={bin.id}
+                      center={[bin.lat, bin.lng]}
+                      radius={bin.id === selectedBin?.id ? 12 : 9}
+                      pathOptions={{
+                        color: "#ffffff",
+                        weight: 2,
+                        fillColor: markerColor(bin.fillLevel),
+                        fillOpacity: 0.92,
+                      }}
+                      eventHandlers={{
+                        click: () => setSelectedBinId(bin.id),
+                      }}
+                    >
+                      <Popup>
+                        <strong>{bin.id}</strong> — {bin.location}
+                        <br />
+                        Fill Level: <strong>{bin.fillLevel}%</strong> ({bin.status})
+                      </Popup>
+                    </CircleMarker>
+                  ))}
+                </MapContainer>
+              </div>
+
               <div className="db-map-footer">
-                <span>📍 Bin status overview · 100%</span>
+                <span>
+                  📍 Selected: <strong>{selectedBin?.id}</strong> ({selectedBin?.location} · {selectedBin?.fillLevel}%)
+                </span>
+                <button type="button" className="db-link-btn" onClick={() => go("/city-simulator")}>
+                  Full Simulator →
+                </button>
               </div>
             </div>
 
@@ -316,7 +404,7 @@ export default function Dashboard({ onNavigate }) {
                 <div className="db-donut-wrap">
                   <svg viewBox="0 0 140 140" className="db-donut-svg">
                     <g transform="rotate(-90 70 70)">
-                      {CATEGORIES.map((cat) => {
+                      {categories.map((cat) => {
                         const dash = (cat.pct / 100) * circumference;
                         const offset = -(cumulativePct / 100) * circumference;
                         cumulativePct += cat.pct;
@@ -343,7 +431,7 @@ export default function Dashboard({ onNavigate }) {
                 </div>
 
                 <ul className="db-legend">
-                  {CATEGORIES.map((cat) => (
+                  {categories.map((cat) => (
                     <li key={cat.label}>
                       <span className="db-legend-name">
                         <i style={{ backgroundColor: cat.color }} />
@@ -364,7 +452,6 @@ export default function Dashboard({ onNavigate }) {
                   <select
                     value={timeframe}
                     onChange={(e) => setTimeframe(e.target.value)}
-                    aria-label="Collection timeframe"
                     className="db-select"
                   >
                     <option>This Week</option>
@@ -375,9 +462,12 @@ export default function Dashboard({ onNavigate }) {
 
                 <div className="db-progress-row">
                   <div className="db-progress-track">
-                    <div className="db-progress-fill" style={{ width: "0%" }} />
+                    <div
+                      className="db-progress-fill"
+                      style={{ width: `${stats.collectionPct ?? 74}%` }}
+                    />
                   </div>
-                  <span className="db-progress-pct">0%</span>
+                  <span className="db-progress-pct">{stats.collectionPct ?? 74}%</span>
                 </div>
 
                 <div className="db-mini-stats">
@@ -388,7 +478,7 @@ export default function Dashboard({ onNavigate }) {
                   </div>
                   <div>
                     <span className="db-mini-icon is-amber">◔</span>
-                    <strong>{stats.nearlyFull}</strong>
+                    <strong>{stats.nearlyFull + stats.overflowing}</strong>
                     <small>Pending</small>
                   </div>
                   <div>
@@ -406,13 +496,9 @@ export default function Dashboard({ onNavigate }) {
               <div className="db-table-head">
                 <div>
                   <h3>Bins Needing Attention</h3>
-                  <p>Highest fill levels first</p>
+                  <p>Highest fill levels first (click row to focus map)</p>
                 </div>
-                <button
-                  type="button"
-                  className="db-view-all"
-                  onClick={() => navigate("/route-optimizer")}
-                >
+                <button type="button" className="db-view-all" onClick={() => go("/route-optimizer")}>
                   View All →
                 </button>
               </div>
@@ -426,22 +512,21 @@ export default function Dashboard({ onNavigate }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredBins.length === 0 ? (
-                    <tr>
-                      <td colSpan={4} className="db-empty">
-                        Unable to load bins.
-                      </td>
+                  {filteredBins.map((bin) => (
+                    <tr
+                      key={bin.id}
+                      className="db-row-clickable"
+                      onClick={() => {
+                        setSelectedBinId(bin.id);
+                        setFocusCoords([bin.lat, bin.lng]);
+                      }}
+                    >
+                      <td><strong>{bin.id}</strong></td>
+                      <td>{bin.location}</td>
+                      <td>{bin.fillLevel}%</td>
+                      <td>{bin.status}</td>
                     </tr>
-                  ) : (
-                    filteredBins.map((bin) => (
-                      <tr key={bin.id}>
-                        <td>{bin.id}</td>
-                        <td>{bin.location}</td>
-                        <td>{bin.fillLevel}%</td>
-                        <td>{bin.status}</td>
-                      </tr>
-                    ))
-                  )}
+                  ))}
                 </tbody>
               </table>
             </div>
@@ -452,11 +537,7 @@ export default function Dashboard({ onNavigate }) {
                   <h3>Recent Citizen Reports</h3>
                   <p>Latest submitted reports</p>
                 </div>
-                <button
-                  type="button"
-                  className="db-view-all"
-                  onClick={() => navigate("/citizen-reports")}
-                >
+                <button type="button" className="db-view-all" onClick={() => go("/citizen-reports")}>
                   View All →
                 </button>
               </div>
@@ -470,22 +551,14 @@ export default function Dashboard({ onNavigate }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {reports.length === 0 ? (
-                    <tr>
-                      <td colSpan={4} className="db-empty">
-                        No citizen reports available yet.
-                      </td>
+                  {reports.map((rep) => (
+                    <tr key={rep.id}>
+                      <td><strong>{rep.id}</strong></td>
+                      <td>{rep.location}</td>
+                      <td>{rep.issue}</td>
+                      <td>{rep.status}</td>
                     </tr>
-                  ) : (
-                    reports.map((rep) => (
-                      <tr key={rep.id}>
-                        <td>{rep.id}</td>
-                        <td>{rep.location}</td>
-                        <td>{rep.issue}</td>
-                        <td>{rep.status}</td>
-                      </tr>
-                    ))
-                  )}
+                  ))}
                 </tbody>
               </table>
             </div>
@@ -493,7 +566,7 @@ export default function Dashboard({ onNavigate }) {
 
           <footer className="db-footer">
             <span>♻ SmartBin AI</span>
-            <span>Smart Waste Management Dashboard</span>
+            <span>{backendOnline ? "Live Backend Sync" : "Bengaluru Demo Mode"}</span>
           </footer>
         </main>
       </div>

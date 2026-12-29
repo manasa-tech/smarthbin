@@ -1,4 +1,5 @@
-﻿import { useMemo, useState } from "react";
+﻿import { useNavigate } from "react-router-dom";
+import { useMemo, useState } from "react";
 import {
   Recycle, LayoutDashboard, Map, Brain, Route, TrendingUp,
   FileText, History, Bell, UserRound, Menu, Home, ChevronRight,
@@ -107,12 +108,18 @@ export default function CitizenReports() {
   const progressCount=reports.filter((r)=>r.status==="In Progress").length;
   const resolvedCount=reports.filter((r)=>r.status==="Resolved").length;
 
+  const goTo = useNavigate();
   function navigate(label) {
-    setActive(label);
-    if(label!=="Citizen Reports") {
-      window.dispatchEvent(new CustomEvent("smartbin-nav",{detail:label}));
-      setNotice(`${label} selected. Connect this menu item to its page route when ready.`);
-    } else setNotice("");
+    const paths = {
+      "Dashboard": "/",
+      "City Simulator": "/simulator",
+      "AI Waste Classifier": "/classifier",
+      "Route Optimizer": "/optimizer",
+      "Overflow Prediction": "/overflow",
+      "Citizen Reports": "/reports",
+      "Reports History": "/history",
+    };
+    goTo(paths[label]);
   }
 
   function submitReport(e) {

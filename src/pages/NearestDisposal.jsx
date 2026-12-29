@@ -1,301 +1,350 @@
-﻿import { useState } from "react";
-import { Link } from "react-router-dom";
+﻿import React, { useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import {
-  ArrowLeft,
+  Truck,
+  Camera,
   MapPin,
-  Navigation,
-  Search,
+  CalendarClock,
+  ArrowRight,
   Recycle,
-  LocateFixed,
-  ExternalLink,
-  Phone,
-  Trash2,
-  Leaf,
+  ShieldCheck,
+  ClipboardList,
 } from "lucide-react";
-import "../styles/nearest-disposal.css";
+import "../style/dashboard.css";
+
+const DROP_OFF_CENTERS = [
+  { id: "DWCC-01", name: "Indiranagar Dry Waste Collection Center", area: "Indiranagar", type: "Dry / Recyclable", distance: "1.4 km", status: "Open till 6 PM" },
+  { id: "DWCC-02", name: "Koramangala 4th Block Transfer Hub", area: "Koramangala", type: "Mixed / Bulk", distance: "2.8 km", status: "Open till 7 PM" },
+  { id: "DWCC-03", name: "Cubbon Park / MG Road E-Waste Drop", area: "Central Bengaluru", type: "E-Waste & Plastic", distance: "1.9 km", status: "Open till 5 PM" },
+];
+
+const PICKUP_SLOTS = [
+  { id: "VEH-104", route: "Indiranagar 100ft Rd -> HAL", eta: "18 mins", load: "62%" },
+  { id: "VEH-112", route: "Koramangala 4th -> 6th Block", eta: "24 mins", load: "45%" },
+  { id: "VEH-119", route: "Jayanagar 4th -> Basavanagudi", eta: "31 mins", load: "78%" },
+];
 
 export default function NearestDisposal() {
-  const [location, setLocation] = useState("");
-  const [wasteType, setWasteType] = useState("All waste types");
-  const [currentCoordinates, setCurrentCoordinates] = useState("");
-  const [message, setMessage] = useState("");
+  const navigate = useNavigate();
+  const { state } = useLocation();
+  const [activeTab, setActiveTab] = useState("centers");
+  const [pickupDate, setPickupDate] = useState("2026-12-30");
+  const [wasteType, setWasteType] = useState("Bulk / Furniture");
+  const [address, setAddress] = useState(
+    state?.selectedBin?.location || "Indiranagar, Bengaluru"
+  );
+  const [bookingMsg, setBookingMsg] = useState("");
 
-  const area = location.trim() || "Bengaluru";
-
-  const mapsSearchUrl = (query) =>
-    "https://www.google.com/maps/search/?api=1&query=" +
-    encodeURIComponent(query);
-
-  const centreSearch =
-    "BBMP " +
-    (wasteType === "All waste types" ? "waste collection centre" : wasteType + " collection centre") +
-    " near " +
-    area;
-
-  const directionsUrl =
-    "https://www.google.com/maps/dir/?api=1&origin=" +
-    encodeURIComponent(currentCoordinates || area) +
-    "&destination=" +
-    encodeURIComponent(centreSearch) +
-    "&travelmode=driving";
-
-  function useMyLocation() {
-    if (!navigator.geolocation) {
-      setMessage("Your browser does not support location. Enter your area manually.");
-      return;
-    }
-
-    setMessage("Requesting location permission...");
-
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        const coords =
-          position.coords.latitude + "," + position.coords.longitude;
-
-        setCurrentCoordinates(coords);
-        setLocation(coords);
-        setMessage("Location detected. You can now search nearby centres.");
-      },
-      () => {
-        setMessage("Unable to access location. Please enter your area manually.");
-      },
-      { enableHighAccuracy: true, timeout: 10000 }
-    );
-  }
-
-  function handleSearch(event) {
-    event.preventDefault();
-    window.open(mapsSearchUrl(centreSearch), "_blank", "noopener,noreferrer");
-  }
+  const handleBookPickup = (e) => {
+    e.preventDefault();
+    setBookingMsg(`Pickup scheduled for ${wasteType} on ${pickupDate} at ${address}.`);
+  };
 
   return (
-    <div className="nearest-page">
-      <header className="nearest-topbar">
-        <Link to="/dashboard" className="nearest-back">
-          <ArrowLeft size={18} />
-          Back to Dashboard
-        </Link>
-
-        <div className="nearest-brand">
-          <span className="nearest-brand-icon">
-            <Recycle size={23} />
-          </span>
-          <span>
-            <strong>SmartBin AI</strong>
-            <small>Smart Waste Management</small>
-          </span>
-        </div>
-      </header>
-
-      <main className="nearest-content">
-        <section className="nearest-heading">
-          <span className="nearest-eyebrow">SMART DISPOSAL GUIDE</span>
-          <h1>Find a Nearby BBMP Centre</h1>
-          <p>
-            Find waste collection locations around Bengaluru and open
-            directions to help dispose of waste responsibly.
-          </p>
-        </section>
-
-        <section className="nearest-search-card">
-          <div className="nearest-section-title">
-            <span className="nearest-title-icon">
-              <MapPin size={21} />
-            </span>
-            <div>
-              <h2>Search your location</h2>
-              <p>Enter your area and choose the type of waste.</p>
-            </div>
+    <div className="db-shell">
+      <div className="db-main">
+        <header className="db-topbar">
+          <div className="db-search-box">
+            <span>🔍</span>
+            <input type="text" placeholder="Search SmartBin, bins, routes..." />
+            <kbd className="db-kbd">Ctrl+K</kbd>
           </div>
 
-          <form className="nearest-search-form" onSubmit={handleSearch}>
-            <label className="nearest-field">
-              <span>Your area</span>
-              <div className="nearest-input-wrap">
-                <MapPin size={18} />
-                <input
-                  value={location}
-                  onChange={(event) => setLocation(event.target.value)}
-                  placeholder="e.g. Whitefield, Jayanagar"
-                  aria-label="Your area"
-                />
-              </div>
-            </label>
-
-            <label className="nearest-field">
-              <span>Waste category</span>
-              <select
-                value={wasteType}
-                onChange={(event) => setWasteType(event.target.value)}
-              >
-                <option>All waste types</option>
-                <option>Dry waste</option>
-                <option>Plastic waste</option>
-                <option>Paper waste</option>
-                <option>Glass waste</option>
-                <option>Electronic waste</option>
-                <option>Organic waste</option>
-              </select>
-            </label>
-
-            <button type="submit" className="nearest-search-btn">
-              <Search size={18} />
-              Find Centres
-            </button>
-          </form>
-
-          <button
-            type="button"
-            className="nearest-location-btn"
-            onClick={useMyLocation}
-          >
-            <LocateFixed size={17} />
-            Use my current location
-          </button>
-
-          {message && (
-            <p className="nearest-message" role="status">
-              {message}
-            </p>
-          )}
-        </section>
-
-        <section className="nearest-results-grid">
-          <article className="nearest-map-card">
-            <div className="nearest-map-art">
-              <div className="nearest-map-grid" />
-              <div className="nearest-map-road nearest-road-one" />
-              <div className="nearest-map-road nearest-road-two" />
-              <div className="nearest-map-road nearest-road-three" />
-
-              <div className="nearest-map-park">
-                <Recycle size={27} />
-                <span>Waste management</span>
-              </div>
-
-              <div className="nearest-map-pin">
-                <MapPin size={25} />
-              </div>
-
-              <div className="nearest-map-label">
-                <MapPin size={15} />
-                {area}
-              </div>
+          <div className="db-topbar-right">
+            <div className="db-live-pill">
+              <span className="db-dot" />
+              28 Bins Live
             </div>
-
-            <div className="nearest-map-caption">
-              <div>
-                <h3>Explore nearby centres</h3>
-                <p>
-                  Search map listings to check locations near your area.
-                </p>
-              </div>
-              <a
-                href={mapsSearchUrl(centreSearch)}
-                target="_blank"
-                rel="noreferrer"
-                className="nearest-icon-link"
-                aria-label="Open centres in Google Maps"
-              >
-                <ExternalLink size={19} />
-              </a>
-            </div>
-
-            <a
-              href={directionsUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="nearest-directions-btn"
+            <button
+              type="button"
+              className="db-refresh-btn"
+              onClick={() => navigate("/dashboard")}
             >
-              <Navigation size={18} />
-              Get Directions
-            </a>
-          </article>
+              ← Dashboard
+            </button>
+          </div>
+        </header>
 
-          <article className="nearest-centre-card">
-            <div className="nearest-section-title">
-              <span className="nearest-title-icon">
-                <Recycle size={21} />
+        <main className="db-content">
+          <div className="db-section-head">
+            <div>
+              <div className="db-eyebrow">♻ SMARTBIN CIVIC CONNECT</div>
+              <h2 className="db-page-title">Smart Disposal &amp; Cleaning</h2>
+              <p className="db-page-sub">
+                Dispose waste easily. Report roadside waste. Keep your city clean.
+              </p>
+            </div>
+            <span className="db-view-all" style={{ cursor: "default" }}>
+              <MapPin size={13} style={{ verticalAlign: "middle", marginRight: 5 }} />
+              Bengaluru, India
+            </span>
+          </div>
+
+          <section
+            style={{
+              background: "linear-gradient(135deg, #0b6e45 0%, #159a63 100%)",
+              color: "#fff",
+              borderRadius: "16px",
+              padding: "28px 32px",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: "20px",
+              flexWrap: "wrap",
+            }}
+          >
+            <div>
+              <span
+                style={{
+                  display: "inline-block",
+                  fontSize: "10px",
+                  fontWeight: 700,
+                  letterSpacing: "0.08em",
+                  background: "rgba(255,255,255,0.16)",
+                  padding: "4px 10px",
+                  borderRadius: "999px",
+                  marginBottom: "10px",
+                }}
+              >
+                CLEANER CITY INITIATIVE
               </span>
-              <div>
-                <h2>Official waste centres</h2>
-                <p>Use official listings to check available facilities.</p>
+              <h1 style={{ margin: 0, fontSize: "28px", lineHeight: 1.2 }}>
+                Cleaner Streets.
+                <br />
+                Stronger Communities.
+              </h1>
+              <p style={{ margin: "10px 0 0", fontSize: "13px", opacity: 0.9 }}>
+                Find collection vehicles, drop-off centers, and book bulk waste pickups in one place.
+              </p>
+            </div>
+            <div style={{ textAlign: "center", opacity: 0.95 }}>
+              <Truck size={64} strokeWidth={1.6} />
+              <div style={{ marginTop: 4 }}>
+                <Recycle size={26} />
               </div>
             </div>
+          </section>
 
-            <div className="nearest-centre-placeholder">
-              <span className="nearest-placeholder-icon">
-                <Search size={25} />
-              </span>
-              <h3>Find centres near you</h3>
-              <p>
-                Search nearby waste facilities on Google Maps or check the
-                official BBMP dry waste collection centre locator.
-              </p>
-
-              <a
-                href={mapsSearchUrl(centreSearch)}
-                target="_blank"
-                rel="noreferrer"
-                className="nearest-outline-btn"
-              >
-                <MapPin size={17} />
-                Search Nearby Centres
-              </a>
-
-              <a
-                href="https://apps.bbmp.gov.in/SWM/Home/Forms/swmplan.aspx?Page=Dry"
-                target="_blank"
-                rel="noreferrer"
-                className="nearest-official-link"
-              >
-                Official BBMP Dry Waste Locator
-                <ExternalLink size={14} />
-              </a>
+          <section className="db-kpi-grid" style={{ gridTemplateColumns: "repeat(3, minmax(0, 1fr))" }}>
+            <div className="db-kpi-card">
+              <div className="db-kpi-icon is-green"><Truck size={18} /></div>
+              <div>
+                <div className="db-kpi-value">12</div>
+                <div className="db-kpi-sub">Active vehicles nearby</div>
+              </div>
             </div>
-          </article>
-        </section>
+            <div className="db-kpi-card">
+              <div className="db-kpi-icon is-mint"><MapPin size={18} /></div>
+              <div>
+                <div className="db-kpi-value">{DROP_OFF_CENTERS.length}</div>
+                <div className="db-kpi-sub">DWCC &amp; recycling hubs</div>
+              </div>
+            </div>
+            <div className="db-kpi-card">
+              <div className="db-kpi-icon is-green"><ShieldCheck size={18} /></div>
+              <div>
+                <div className="db-kpi-value">Live</div>
+                <div className="db-kpi-sub">Pickup &amp; route status</div>
+              </div>
+            </div>
+          </section>
 
-        <section className="nearest-tips">
-          <div className="nearest-tip-icon">
-            <Leaf size={22} />
-          </div>
           <div>
-            <h3>Before disposing of your waste</h3>
-            <p>
-              Separate wet and dry waste. Check which materials the centre
-              accepts and confirm operating hours before travelling.
-            </p>
+            <h3 style={{ margin: "6px 0 2px", fontSize: "17px" }}>What would you like to do?</h3>
+            <p className="db-page-sub" style={{ marginBottom: "14px" }}>Select a service below.</p>
+
+            <div className="db-kpi-grid">
+              <div className="db-card" style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+                <div className="db-kpi-icon is-green"><Truck size={20} /></div>
+                <h4 style={{ margin: 0, fontSize: "15px" }}>Nearby Collection Vehicles</h4>
+                <p className="db-page-sub" style={{ flex: 1 }}>
+                  Find collection vehicles and their upcoming stops.
+                </p>
+                <button
+                  type="button"
+                  className="db-disposal-btn"
+                  style={{ width: "100%", display: "inline-flex", justifyContent: "center", alignItems: "center", gap: 6 }}
+                  onClick={() => setActiveTab("vehicles")}
+                >
+                  Find Vehicles <ArrowRight size={14} />
+                </button>
+              </div>
+
+              <div className="db-card" style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+                <div className="db-kpi-icon is-green"><Camera size={20} /></div>
+                <h4 style={{ margin: 0, fontSize: "15px" }}>Report Roadside Waste</h4>
+                <p className="db-page-sub" style={{ flex: 1 }}>
+                  Upload a photo and report garbage on roads.
+                </p>
+                <button
+                  type="button"
+                  className="db-disposal-btn"
+                  style={{ width: "100%", display: "inline-flex", justifyContent: "center", alignItems: "center", gap: 6 }}
+                  onClick={() => navigate("/citizen-reports")}
+                >
+                  Report Now <ArrowRight size={14} />
+                </button>
+              </div>
+
+              <div className="db-card" style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+                <div className="db-kpi-icon is-green"><MapPin size={20} /></div>
+                <h4 style={{ margin: 0, fontSize: "15px" }}>Find Drop-Off Centers</h4>
+                <p className="db-page-sub" style={{ flex: 1 }}>
+                  Locate DWCC, recycling, and e-waste drop-off points.
+                </p>
+                <button
+                  type="button"
+                  className="db-disposal-btn"
+                  style={{ width: "100%", display: "inline-flex", justifyContent: "center", alignItems: "center", gap: 6 }}
+                  onClick={() => setActiveTab("centers")}
+                >
+                  View Centers <ArrowRight size={14} />
+                </button>
+              </div>
+
+              <div className="db-card" style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+                <div className="db-kpi-icon is-green"><CalendarClock size={20} /></div>
+                <h4 style={{ margin: 0, fontSize: "15px" }}>Schedule Bulk Pickup</h4>
+                <p className="db-page-sub" style={{ flex: 1 }}>
+                  Book doorstep pickup for furniture, garden, or e-waste.
+                </p>
+                <button
+                  type="button"
+                  className="db-disposal-btn"
+                  style={{ width: "100%", display: "inline-flex", justifyContent: "center", alignItems: "center", gap: 6 }}
+                  onClick={() => setActiveTab("pickup")}
+                >
+                  Book Pickup <ArrowRight size={14} />
+                </button>
+              </div>
+            </div>
           </div>
-        </section>
 
-        <section className="nearest-help">
-          <div>
-            <span className="nearest-eyebrow">NEED HELP?</span>
-            <h2>BBMP Waste Management Support</h2>
-            <p>
-              Open the official waste management contact page for public
-              contact information.
-            </p>
-          </div>
+          <section className="db-card">
+            {activeTab === "vehicles" && (
+              <>
+                <div className="db-table-head">
+                  <div>
+                    <h3><Truck size={15} style={{ verticalAlign: "middle", marginRight: 6 }} />Nearby Collection Vehicles</h3>
+                    <p>Live Bengaluru demo vehicle ETA and current route</p>
+                  </div>
+                </div>
+                <table className="db-table">
+                  <thead>
+                    <tr>
+                      <th>Vehicle</th>
+                      <th>Active Route</th>
+                      <th>ETA</th>
+                      <th>Current Load</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {PICKUP_SLOTS.map((v) => (
+                      <tr key={v.id}>
+                        <td><strong>{v.id}</strong></td>
+                        <td>{v.route}</td>
+                        <td>{v.eta}</td>
+                        <td>{v.load}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </>
+            )}
 
-          <a
-            href="https://apps.bbmp.gov.in/SWM/Home/Forms/Publicaboutus.aspx?Page=Contact"
-            target="_blank"
-            rel="noreferrer"
-            className="nearest-contact-btn"
-          >
-            <Phone size={17} />
-            BBMP Contacts
-            <ExternalLink size={14} />
-          </a>
-        </section>
+            {activeTab === "centers" && (
+              <>
+                <div className="db-table-head">
+                  <div>
+                    <h3><MapPin size={15} style={{ verticalAlign: "middle", marginRight: 6 }} />Nearby Drop-Off &amp; Recycling Centers</h3>
+                    <p>Bengaluru DWCC and e-waste collection hubs</p>
+                  </div>
+                </div>
+                <table className="db-table">
+                  <thead>
+                    <tr>
+                      <th>ID</th>
+                      <th>Facility</th>
+                      <th>Accepted Waste</th>
+                      <th>Distance</th>
+                      <th>Hours</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {DROP_OFF_CENTERS.map((pt) => (
+                      <tr key={pt.id}>
+                        <td><strong>{pt.id}</strong></td>
+                        <td>{pt.name}</td>
+                        <td>{pt.type}</td>
+                        <td>{pt.distance}</td>
+                        <td>{pt.status}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </>
+            )}
 
-        <footer className="nearest-footer">
-          <Trash2 size={17} />
-          SmartBin AI · Keep Bengaluru clean.
-        </footer>
-      </main>
+            {activeTab === "pickup" && (
+              <>
+                <div className="db-table-head">
+                  <div>
+                    <h3><ClipboardList size={15} style={{ verticalAlign: "middle", marginRight: 6 }} />Schedule Bulk Waste Pickup</h3>
+                    <p>Request a collection vehicle at your doorstep</p>
+                  </div>
+                </div>
+                <form
+                  onSubmit={handleBookPickup}
+                  style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "12px", alignItems: "end" }}
+                >
+                  <div>
+                    <label style={{ display: "block", fontSize: 11, color: "#64748b", marginBottom: 4 }}>Address / Area</label>
+                    <input
+                      type="text"
+                      value={address}
+                      onChange={(e) => setAddress(e.target.value)}
+                      required
+                      style={{ width: "100%", padding: "8px 10px", border: "1px solid #cbd5e1", borderRadius: 8 }}
+                    />
+                  </div>
+                  <div>
+                    <label style={{ display: "block", fontSize: 11, color: "#64748b", marginBottom: 4 }}>Waste Type</label>
+                    <select
+                      value={wasteType}
+                      onChange={(e) => setWasteType(e.target.value)}
+                      className="db-select"
+                      style={{ width: "100%", padding: "8px 10px" }}
+                    >
+                      <option>Bulk / Furniture</option>
+                      <option>E-Waste</option>
+                      <option>Garden / Green Waste</option>
+                      <option>Construction Debris</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label style={{ display: "block", fontSize: 11, color: "#64748b", marginBottom: 4 }}>Preferred Date</label>
+                    <input
+                      type="date"
+                      value={pickupDate}
+                      onChange={(e) => setPickupDate(e.target.value)}
+                      required
+                      style={{ width: "100%", padding: "7px 10px", border: "1px solid #cbd5e1", borderRadius: 8 }}
+                    />
+                  </div>
+                  <button type="submit" className="db-disposal-btn" style={{ padding: "9px 16px" }}>
+                    Confirm Pickup
+                  </button>
+                </form>
+                {bookingMsg && (
+                  <p style={{ margin: "12px 0 0", fontSize: 12.5, fontWeight: 600, color: "#15803d" }}>
+                    ✓ {bookingMsg}
+                  </p>
+                )}
+              </>
+            )}
+          </section>
+        </main>
+      </div>
     </div>
   );
 }
