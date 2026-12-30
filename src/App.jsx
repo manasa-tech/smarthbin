@@ -1,6 +1,4 @@
-﻿import { useEffect } from "react";
-import { BrowserRouter, Routes, Route, useNavigate } from "react-router-dom";
-import FloatingAssistant from "./components/FloatingAssistant";
+﻿import ImageClassifier from "./components/ImageClassifier";
 import Dashboard from "./pages/Dashboard";
 import CitySimulator from "./pages/CitySimulator";
 import AIWasteClassifier from "./pages/AIWasteClassifier";
@@ -11,15 +9,23 @@ import ReportsHistory from "./pages/ReportsHistory";
 import ProfilePage from "./pages/ProfilePage";
 import EditProfile from "./pages/EditProfile";
 import NearestDisposal from "./pages/NearestDisposal";
-const paths = {
-  "Dashboard": "/",
-  "City Simulator": "/simulator",
+import NearbyVehical from "./pages/NearbyVehical";
+import DropOffCenters from "./pages/DropOffCenters";
+import SchedulePickup from "./pages/SchedulePickup";
+import ReportRoadside from "./pages/ReportRoadside";
+import NearbyBbmpDump from "./pages/NearbyBbmpDump";
+import { useEffect } from "react";
+import { BrowserRouter, Routes, Route, Navigate, useNavigate } from "react-router-dom";
+import FloatingAssistant from "./components/FloatingAssistant";
 
-  "AI Waste Classifier": "/classifier",
-  "Route Optimizer": "/optimizer",
-  "Overflow Prediction": "/overflow",
-  "Citizen Reports": "/reports",
-  "Reports History": "/history",
+const menu = {
+  "Dashboard": "/dashboard",
+  "City Simulator": "/city-simulator",
+  "AI Waste Classifier": "/ai-classifier",
+  "Route Optimizer": "/route-optimizer",
+  "Overflow Prediction": "/overflow-prediction",
+  "Citizen Reports": "/citizen-reports",
+  "Reports History": "/reports-history",
 };
 
 function GlobalClicks() {
@@ -27,8 +33,9 @@ function GlobalClicks() {
   useEffect(() => {
     function handle(e) {
       const item = e.target.closest("aside button, aside a");
-      const profile = e.target.closest('header [class*="admin"], header [class*="avatar"]');
-      const to = profile ? "/profile" : item && paths[item.textContent.trim()];
+      const profile = e.target.closest('header [class*="admin"], header [class*="profile"], header [class*="avatar"]');
+      const label = item ? item.textContent.replace(/^[^A-Za-z]+/, "").trim() : "";
+      const to = profile ? "/profile" : menu[label];
       if (!to) return;
       e.preventDefault();
       e.stopPropagation();
@@ -45,25 +52,32 @@ export default function App() {
     <BrowserRouter>
       <GlobalClicks />
       <Routes>
-        <Route path="/" element={<Dashboard />} />
+        <Route path="/" element={<Navigate to="/dashboard" replace />} />
+        <Route path="/dashboard" element={<Dashboard />} />
+        <Route path="/city-simulator" element={<CitySimulator />} />
         <Route path="/simulator" element={<CitySimulator />} />
+        <Route path="/ai-classifier" element={<AIWasteClassifier />} />
         <Route path="/classifier" element={<AIWasteClassifier />} />
+        <Route path="/route-optimizer" element={<RouteOptimizer />} />
         <Route path="/optimizer" element={<RouteOptimizer />} />
-        <Route path="/nearest-disposal" element={<NearestDisposal />} />
+        <Route path="/overflow-prediction" element={<OverflowPrediction />} />
         <Route path="/overflow" element={<OverflowPrediction />} />
+        <Route path="/citizen-reports" element={<CitizenReports />} />
         <Route path="/reports" element={<CitizenReports />} />
-        <Route path="/history" element={<ReportsHistory />} />
         <Route path="/reports-history" element={<ReportsHistory />} />
+        <Route path="/history" element={<ReportsHistory />} />
         <Route path="/profile" element={<ProfilePage />} />
         <Route path="/edit-profile" element={<EditProfile />} />
-        <Route path="/route-optimizer" element={<RouteOptimizer />} />
-        <Route path="/ai-classifier" element={<AIWasteClassifier />} />
-        <Route path="/overflow-prediction" element={<OverflowPrediction />} />
-        <Route path="/city-simulator" element={<CitySimulator />} />
-        <Route path="/citizen-reports" element={<CitizenReports />} />
-        <Route path="*" element={<Dashboard />} />
+        <Route path="/nearest-disposal" element={<NearestDisposal />} />
+        <Route path="/nearby-vehicles" element={<NearbyVehical />} />
+        <Route path="/drop-off-centers" element={<DropOffCenters />} />
+        <Route path="/schedule-pickup" element={<SchedulePickup />} />
+        <Route path="/report-roadside" element={<ReportRoadside />} />
+        <Route path="/nearby-bbmp-dump" element={<NearbyBbmpDump />} />
+        <Route path="*" element={<Navigate to="/dashboard" replace />} />
       </Routes>
       <FloatingAssistant />
+      <ImageClassifier />
     </BrowserRouter>
   );
 }

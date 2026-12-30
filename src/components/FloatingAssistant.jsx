@@ -59,14 +59,37 @@ export default function FloatingAssistant() {
     setInput("");
     setTyping(true);
 
-    // Demo-only response. Connect your FastAPI endpoint for real AI.
-    window.setTimeout(() => {
-      setMessages((old) => [
-        ...old,
-        { role: "assistant", text: getReply(text) },
-      ]);
-      setTyping(false);
-    }, 400);
+    if (/\b(news|headlines)\b/i.test(text)) {
+      const topic = text.replace(/\b(tell|give|show|me|the|latest|todays?|news|headlines|about|on|of)\b/gi, "").trim();
+      fetch("/news/rss/search?hl=en-IN&gl=IN&ceid=IN:en&q=" + encodeURIComponent((topic || "India") + " when:7d"))
+        .then((res) => { if (!res.ok) throw new Error(res.status); return res.text(); })
+        .then((xml) => {
+          const items = [...new DOMParser().parseFromString(xml, "text/xml").querySelectorAll("item")].slice(0, 5);
+          const list = items.map((i, n) => `${n + 1}. ${i.querySelector("title").textContent} (${new Date(i.querySelector("pubDate").textContent).toLocaleDateString("en-IN")})`).join("\n\n");
+          setMessages((old) => [...old, { role: "assistant", text: list || "No recent news found." }]);
+        })
+        .catch(() => setMessages((old) => [...old, { role: "assistant", text: "I couldn't load the news. Check your internet connection." }]))
+        .finally(() => setTyping(false));
+      return;
+    }
+
+    fetch("http://localhost:11434/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "qwen3.5:4b", think: false,
+        stream: false,
+        messages: [
+          { role: "system", content: "You are Binny, a helpful assistant on the SmartBin waste management website. Answer any normal question, including general knowledge about countries, science, studies and daily life. You also help with SmartBin pages: Dashboard, City Simulator, AI Waste Classifier, Route Optimizer, Overflow Prediction, Citizen Reports and Reports History. Never invent SmartBin features or live bin data. You have no internet, so say your information may be out of date when asked about current events. Answer in under 100 words, in simple English, plain text only." },
+          ...messages.map((m) => ({ role: m.role, content: m.text })),
+          { role: "user", content: text },
+        ],
+      }),
+    })
+      .then((res) => { if (!res.ok) throw new Error(res.status); return res.json(); })
+      .then((data) => setMessages((old) => [...old, { role: "assistant", text: data.message.content }]))
+      .catch(() => setMessages((old) => [...old, { role: "assistant", text: "I can't reach Ollama. Please check that it is running." }]))
+      .finally(() => setTyping(false));
   }
 
   function handleSubmit(event) {
@@ -145,7 +168,7 @@ export default function FloatingAssistant() {
             </button>
           </form>
 
-          <p className="fa-disclaimer">Demo assistant · Verify important information</p>
+          <p className="fa-disclaimer">Local AI (Qwen 3.5) · Verify important information</p>
         </section>
       )}
 
